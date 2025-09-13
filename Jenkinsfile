@@ -2,18 +2,16 @@ pipeline {
     agent any
 
     environment {
-        AWS_ACCESS_KEY_ID     = credentials('aws-access-key')   // Jenkins credentials ID
-        AWS_SECRET_ACCESS_KEY = credentials('aws-secret-key')
-        AWS_DEFAULT_REGION    = 'us-east-1' // change if needed
-        S3_BUCKET             = 'ajay9978'       // replace with your bucket
-        CLOUDFRONT_ID         = 'E2T2RLTYUL9BWC'
+        AWS_DEFAULT_REGION = 'us-east-1'
+        S3_BUCKET          = 'your-s3-bucket-name'   // replace with actual bucket
+        CLOUDFRONT_ID      = 'E31F4CDZ0T3RS2'        // replace with your distribution ID
     }
 
     stages {
         stage('Checkout Code') {
             steps {
-                git branch: 'master',
-                    url: 'https://github.com/syam-ch/syamo326.git'
+                git branch: 'main',
+                    url: 'https://github.com/your-repo/frontend.git'
             }
         }
 
@@ -31,29 +29,24 @@ pipeline {
 
         stage('Deploy to S3') {
             steps {
-                sh '''
-                    aws s3 sync build/ s3://$S3_BUCKET --delete
-                '''
+                withAWS(credentials: 'aws-credentials-id', region: "${AWS_DEFAULT_REGION}") {
+                    sh '''
+                        aws s3 sync build/ s3://$S3_BUCKET --delete
+                    '''
+                }
             }
         }
 
         stage('Invalidate CloudFront Cache') {
             steps {
-                sh '''
-                    aws cloudfront create-invalidation \
-                      --distribution-id $CLOUDFRONT_ID \
-                      --paths "/*"
-                '''
+                withAWS(credentials: 'aws-credentials-id', region: "${AWS_DEFAULT_REGION}") {
+                    sh '''
+                        aws cloudfront create-invalidation \
+                        --distribution-id $CLOUDFRONT_ID \
+                        --paths "/*"
+                    '''
+                }
             }
-        }
-    }
-
-    post {
-        failure {
-            echo "❌ Build failed. Please check logs."
-        }
-        success {
-            echo "✅ Frontend successfully deployed to S3 and CloudFront cache invalidated."
         }
     }
 }
